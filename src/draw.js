@@ -1,5 +1,3 @@
-import { HAND_BONES, FINGERTIPS } from './gestures.js';
-
 // Canvas drawing: the mirrored camera feed, the glass window, hand markers and word pops.
 // All sizes are in CSS pixels; the caller scales the context for the device pixel ratio.
 
@@ -23,20 +21,21 @@ export function drawVideo(ctx, video, view, filter = 'none') {
   ctx.restore();
 }
 
+// Pastel glass: lavender into dusty pink, with a mint edge.
 export const WINDOW_STYLES = {
-  mono: {
-    filter: 'grayscale(1) contrast(1.3) brightness(1.05)',
-    tint: ['rgba(255, 111, 97, 0.22)', 'rgba(184, 255, 92, 0.16)'],
-    edge: '#b8ff5c',
+  lilac: {
+    filter: 'saturate(0.55) brightness(1.06) contrast(0.95)',
+    tint: ['rgba(146, 138, 236, 0.52)', 'rgba(236, 148, 200, 0.46)'],
+    edge: '#9ff5dc',
   },
-  heat: {
-    filter: 'saturate(2.4) hue-rotate(190deg) contrast(1.25)',
-    tint: null,
-    edge: '#ff6f61',
+  mono: {
+    filter: 'grayscale(1) brightness(1.06) contrast(1.08)',
+    tint: ['rgba(185, 178, 240, 0.26)', 'rgba(240, 188, 214, 0.22)'],
+    edge: '#c9c3ff',
   },
   frost: {
-    filter: 'blur(12px) brightness(1.2) saturate(1.4)',
-    tint: ['rgba(255, 255, 255, 0.2)', 'rgba(160, 220, 255, 0.12)'],
+    filter: 'blur(10px) brightness(1.15) saturate(0.7)',
+    tint: ['rgba(255, 255, 255, 0.22)', 'rgba(200, 190, 255, 0.22)'],
     edge: '#ffffff',
   },
 };
@@ -49,126 +48,67 @@ function quadPath(ctx, q) {
 }
 
 export function drawWindow(ctx, video, view, quad, styleName, t) {
-  const style = WINDOW_STYLES[styleName] ?? WINDOW_STYLES.mono;
+  const style = WINDOW_STYLES[styleName] ?? WINDOW_STYLES.lilac;
   const xs = quad.map((p) => p.x);
   const ys = quad.map((p) => p.y);
   const x0 = Math.min(...xs);
   const x1 = Math.max(...xs);
   const y0 = Math.min(...ys);
   const y1 = Math.max(...ys);
+  const w = x1 - x0 || 1;
+  const h = y1 - y0 || 1;
 
   ctx.save();
   quadPath(ctx, quad);
   ctx.clip();
   drawVideo(ctx, video, view, style.filter);
 
-  if (style.tint) {
-    const g = ctx.createLinearGradient(x0, y0, x1, y1);
-    g.addColorStop(0, style.tint[0]);
-    g.addColorStop(1, style.tint[1]);
-    ctx.fillStyle = g;
-    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-  }
+  const tint = ctx.createLinearGradient(x0, y0, x1, y1);
+  tint.addColorStop(0, style.tint[0]);
+  tint.addColorStop(1, style.tint[1]);
+  ctx.fillStyle = tint;
+  ctx.fillRect(x0, y0, w, h);
 
-  // A soft light band that slides across the glass.
-  const w = x1 - x0 || 1;
-  const pos = (t * 0.25) % 1.6 - 0.3;
+  // A soft light band that drifts across the glass.
+  const pos = ((t * 0.2) % 1.6) - 0.3;
+  const stop = (v) => Math.max(0, Math.min(1, v));
   const sheen = ctx.createLinearGradient(x0, y0, x1, y1);
-  sheen.addColorStop(Math.max(0, Math.min(1, pos - 0.12)), 'rgba(255,255,255,0)');
-  sheen.addColorStop(Math.max(0, Math.min(1, pos)), 'rgba(255,255,255,0.22)');
-  sheen.addColorStop(Math.max(0, Math.min(1, pos + 0.12)), 'rgba(255,255,255,0)');
+  sheen.addColorStop(stop(pos - 0.15), 'rgba(255, 255, 255, 0)');
+  sheen.addColorStop(stop(pos), 'rgba(255, 255, 255, 0.16)');
+  sheen.addColorStop(stop(pos + 0.15), 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = sheen;
-  ctx.fillRect(x0, y0, w, y1 - y0);
+  ctx.fillRect(x0, y0, w, h);
+
+  // Bevel: a pale inner rim, clipped so only the inside half of the stroke shows.
+  quadPath(ctx, quad);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
+  ctx.lineWidth = 14;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  quadPath(ctx, quad);
+  ctx.strokeStyle = 'rgba(120, 110, 190, 0.25)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
   ctx.restore();
 
   ctx.save();
+  ctx.lineJoin = 'round';
   quadPath(ctx, quad);
   ctx.strokeStyle = style.edge;
-  ctx.lineWidth = 3;
-  ctx.lineJoin = 'round';
   ctx.shadowColor = style.edge;
-  ctx.shadowBlur = 18;
+  ctx.shadowBlur = 12;
+  ctx.lineWidth = 2;
   ctx.stroke();
   ctx.shadowBlur = 0;
+  quadPath(ctx, quad);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
   ctx.fillStyle = style.edge;
   for (const p of quad) {
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
     ctx.fill();
-  }
-  ctx.restore();
-}
-
-/** Glowing skeleton for one tracked hand, with a small label at the wrist. */
-export function drawHand(ctx, pts, label, color) {
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  ctx.strokeStyle = color;
-  ctx.globalAlpha = 0.25;
-  ctx.lineWidth = 9;
-  bones(ctx, pts);
-  ctx.globalAlpha = 0.95;
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-  bones(ctx, pts);
-
-  ctx.globalAlpha = 1;
-  for (let i = 0; i < pts.length; i++) {
-    const tip = FINGERTIPS.includes(i);
-    ctx.fillStyle = tip ? color : '#ffffff';
-    ctx.beginPath();
-    ctx.arc(pts[i].x, pts[i].y, tip ? 5 : 2.6, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.font = '700 10px ui-monospace, Menlo, monospace';
-  const w = ctx.measureText(label).width + 12;
-  const x = pts[0].x - w / 2;
-  const y = pts[0].y + 14;
-  ctx.fillStyle = color;
-  roundRect(ctx, x, y, w, 16, 8);
-  ctx.fill();
-  ctx.fillStyle = '#111';
-  ctx.textAlign = 'center';
-  ctx.fillText(label, pts[0].x, y + 11.5);
-  ctx.restore();
-}
-
-function bones(ctx, pts) {
-  ctx.beginPath();
-  for (const [a, b] of HAND_BONES) {
-    ctx.moveTo(pts[a].x, pts[a].y);
-    ctx.lineTo(pts[b].x, pts[b].y);
-  }
-  ctx.stroke();
-}
-
-function roundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-/** Fading light trail behind a fingertip. trail: [{x, y}] oldest first, in pixels. */
-export function drawTrail(ctx, trail, color) {
-  if (trail.length < 2) return;
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = color;
-  for (let i = 1; i < trail.length; i++) {
-    const k = i / trail.length;
-    ctx.globalAlpha = k * 0.75;
-    ctx.lineWidth = 1 + k * 7;
-    ctx.beginPath();
-    ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
-    ctx.lineTo(trail[i].x, trail[i].y);
-    ctx.stroke();
   }
   ctx.restore();
 }
@@ -240,9 +180,9 @@ export function drawPop(ctx, pop, now, ch) {
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
 
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.fillStyle = 'rgba(42, 35, 64, 0.35)';
   ctx.fillText(pop.text, 4, 6);
-  ctx.strokeStyle = '#121410';
+  ctx.strokeStyle = '#2a2340';
   ctx.lineWidth = size * 0.16;
   ctx.strokeText(pop.text, 0, 0);
   ctx.fillStyle = pop.color;

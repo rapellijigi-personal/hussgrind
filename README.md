@@ -1,4 +1,4 @@
-# gesture-pop
+# hussgrind
 
 Webcam effects you control with your hands, right in the browser.
 

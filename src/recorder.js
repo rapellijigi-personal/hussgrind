@@ -28,7 +28,7 @@ export function createRecorder(canvas, getAudio) {
       const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `gesture-pop-${stamp}.${ext}`;
+      a.download = `hussgrind-${stamp}.${ext}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       rec = null;

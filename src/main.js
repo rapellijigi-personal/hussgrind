@@ -1,7 +1,7 @@
 import { FilesetResolver, HandLandmarker } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs';
-import { SwipeDetector, WindowTracker, palmCenter, INDEX_TIP } from './gestures.js';
+import { SwipeDetector, WindowTracker, palmCenter } from './gestures.js';
 import { HandTracker } from './tracker.js';
-import { layout, toPx, drawVideo, drawWindow, drawHand, drawTrail, drawBurst, makeBurst, drawPop } from './draw.js';
+import { layout, toPx, drawVideo, drawWindow, drawBurst, makeBurst, drawPop } from './draw.js';
 import { initSound, playPop, soundStream } from './sound.js';
 import { createRecorder } from './recorder.js';
 
@@ -9,9 +9,8 @@ const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/was
 const MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 const SOUND_URL = 'assets/huss-huss-huss.mp3';
-const POP_COLORS = ['#b8ff5c', '#7df9ff', '#ff7ac6', '#ffd84d'];
-const HAND_COLORS = ['#b8ff5c', '#7df9ff'];
-const TRAIL_LEN = 14;
+// Soft pastels: mint, lilac, pink, sky, butter.
+const POP_COLORS = ['#9ff5dc', '#c3bcff', '#ffb8da', '#a9dcff', '#ffe3a3'];
 const POP_GAP_MS = 150; // stops two hands popping on the same motion
 
 const $ = (id) => document.getElementById(id);
@@ -32,7 +31,7 @@ const ui = {
   recTime: $('rec-time'),
 };
 
-const settings = { style: 'mono', sound: 'single' };
+const settings = { style: 'lilac', sound: 'single' };
 const hands = new HandTracker();
 const swipe = new SwipeDetector();
 const frame = new WindowTracker();
@@ -45,7 +44,6 @@ let landmarker = null;
 let visible = [];
 let pops = [];
 let bursts = [];
-const trails = new Map();
 let popCount = 0;
 let lastPopAt = -Infinity;
 let lastVideoTime = -1;
@@ -93,8 +91,6 @@ function pop(x, y, dir, source = 'swipe') {
   playPop(settings.sound);
   log(`${source} ${dir === 1 ? '→' : '←'} ${word()}`);
 }
-
-const handColor = (h) => HAND_COLORS[h.id % HAND_COLORS.length];
 
 // ---- start-up --------------------------------------------------------------
 
@@ -238,14 +234,6 @@ function track(now) {
   visible = hands.update(found, now, sides);
   swipe.keep(hands.ids());
 
-  for (const h of visible) {
-    const trail = trails.get(h.id) ?? [];
-    trail.push(h.pts[INDEX_TIP]);
-    if (trail.length > TRAIL_LEN) trail.shift();
-    trails.set(h.id, trail);
-  }
-  for (const id of trails.keys()) if (!visible.some((h) => h.id === id)) trails.delete(id);
-
   const open = frame.update(visible, now);
   if (open !== wasWindowOpen) {
     log(open ? 'window open' : 'window closed');
@@ -279,7 +267,7 @@ function render(now) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   if (video.readyState < 2 || !video.videoWidth) {
-    ctx.fillStyle = '#0b0c0a';
+    ctx.fillStyle = '#110e1c';
     ctx.fillRect(0, 0, cw, ch);
     return;
   }
@@ -289,17 +277,6 @@ function render(now) {
 
   if (frame.active && frame.corners) {
     drawWindow(ctx, video, view, frame.corners.map((p) => toPx(view, p)), settings.style, now / 1000);
-  }
-
-  for (const h of visible) {
-    const color = handColor(h);
-    drawTrail(ctx, (trails.get(h.id) ?? []).map((p) => toPx(view, p)), color);
-    let label = 'hand';
-    if (visible.length === 2) {
-      const other = visible.find((o) => o !== h);
-      label = h.palm.x < other.palm.x ? 'left' : 'right';
-    }
-    drawHand(ctx, h.pts.map((p) => toPx(view, p)), label, color);
   }
 
   bursts = bursts.filter((b) => drawBurst(ctx, b, now));
