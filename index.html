@@ -20,30 +20,33 @@
   <ol id="log" class="log mono"></ol>
 
   <aside id="controls" class="controls hidden">
-    <label class="field">
-      <span>Word</span>
-      <input id="word" type="text" value="Huss" maxlength="16" spellcheck="false" />
-    </label>
+    <button id="collapse" type="button" class="collapse" aria-label="Minimize controls" aria-expanded="true" title="Minimize">–</button>
+    <div class="controls-body">
+      <label class="field">
+        <span>Word</span>
+        <input id="word" type="text" value="Huss" maxlength="16" spellcheck="false" />
+      </label>
 
-    <div class="field">
-      <span>Window</span>
-      <div class="chips" id="styles">
-        <button type="button" data-style="lilac" class="on">Lilac</button>
-        <button type="button" data-style="mono">Mono</button>
-        <button type="button" data-style="frost">Frost</button>
+      <div class="field">
+        <span>Window</span>
+        <div class="chips" id="styles">
+          <button type="button" data-style="lilac" class="on">Lilac</button>
+          <button type="button" data-style="mono">Mono</button>
+          <button type="button" data-style="frost">Frost</button>
+        </div>
       </div>
-    </div>
 
-    <div class="field">
-      <span>Sound</span>
-      <div class="chips" id="sound">
-        <button type="button" data-sound="single" class="on">One</button>
-        <button type="button" data-sound="triple">Triple</button>
-        <button type="button" data-sound="off">Off</button>
+      <div class="field">
+        <span>Sound</span>
+        <div class="chips" id="sound">
+          <button type="button" data-sound="single" class="on">One</button>
+          <button type="button" data-sound="triple">Triple</button>
+          <button type="button" data-sound="off">Off</button>
+        </div>
       </div>
-    </div>
 
-    <button id="record" type="button" class="record">Record</button>
+      <button id="record" type="button" class="record">Record</button>
+    </div>
   </aside>
 
   <section id="intro" class="intro">

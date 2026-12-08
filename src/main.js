@@ -179,6 +179,31 @@ function chips(groupId, key) {
 chips('styles', 'style');
 chips('sound', 'sound');
 
+// Minimize the controls to a small button; remembered between visits.
+const MIN_KEY = 'hussgrind:controls-min';
+const collapse = $('collapse');
+function setMinimized(min) {
+  ui.controls.classList.toggle('min', min);
+  collapse.textContent = min ? '+' : '–';
+  collapse.title = min ? 'Show controls' : 'Minimize';
+  collapse.setAttribute('aria-label', min ? 'Show controls' : 'Minimize controls');
+  collapse.setAttribute('aria-expanded', String(!min));
+  try {
+    localStorage.setItem(MIN_KEY, min ? '1' : '0');
+  } catch {
+    /* storage unavailable */
+  }
+}
+collapse.addEventListener('click', () => {
+  setMinimized(!ui.controls.classList.contains('min'));
+  collapse.blur();
+});
+try {
+  if (localStorage.getItem(MIN_KEY) === '1') setMinimized(true);
+} catch {
+  /* storage unavailable */
+}
+
 ui.record.addEventListener('click', () => {
   if (recorder.recording) {
     recorder.stop();
