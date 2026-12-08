@@ -1,6 +1,7 @@
 import { FilesetResolver, HandLandmarker } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/vision_bundle.mjs';
-import { SwipeDetector, FrameTracker, frameQuad, palmCenter } from './gestures.js';
-import { layout, toPx, drawVideo, drawWindow, drawHand, drawPop } from './draw.js';
+import { SwipeDetector, WindowTracker, palmCenter, INDEX_TIP } from './gestures.js';
+import { HandTracker } from './tracker.js';
+import { layout, toPx, drawVideo, drawWindow, drawHand, drawTrail, drawBurst, makeBurst, drawPop } from './draw.js';
 import { initSound, playPop, soundStream } from './sound.js';
 import { createRecorder } from './recorder.js';
 
@@ -9,6 +10,9 @@ const MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 const SOUND_URL = 'assets/huss-huss-huss.mp3';
 const POP_COLORS = ['#b8ff5c', '#7df9ff', '#ff7ac6', '#ffd84d'];
+const HAND_COLORS = ['#b8ff5c', '#7df9ff'];
+const TRAIL_LEN = 14;
+const POP_GAP_MS = 150; // stops two hands popping on the same motion
 
 const $ = (id) => document.getElementById(id);
 const video = $('cam');
@@ -29,14 +33,21 @@ const ui = {
 };
 
 const settings = { style: 'mono', sound: 'single' };
+const hands = new HandTracker();
 const swipe = new SwipeDetector();
-const frame = new FrameTracker();
+const frame = new WindowTracker();
 const recorder = createRecorder(canvas, soundStream);
+const debug = new URLSearchParams(location.search).has('debug');
+const events = [];
+if (debug) window.gp = { events, hands, frame };
 
 let landmarker = null;
-let hands = [];
+let visible = [];
 let pops = [];
+let bursts = [];
+const trails = new Map();
 let popCount = 0;
+let lastPopAt = -Infinity;
 let lastVideoTime = -1;
 let detections = 0;
 let fpsTimer = performance.now();
@@ -52,8 +63,10 @@ function setStatus(text, live = false) {
 }
 
 function log(text) {
+  const time = (performance.now() - t0) / 1000;
+  events.push({ time, text });
   const li = document.createElement('li');
-  li.textContent = `[${((performance.now() - t0) / 1000).toFixed(1).padStart(5, ' ')}] ${text}`;
+  li.textContent = `[${time.toFixed(1).padStart(5, ' ')}] ${text}`;
   ui.log.append(li);
   while (ui.log.children.length > 5) ui.log.firstChild.remove();
 }
@@ -71,16 +84,28 @@ window.addEventListener('resize', resize);
 resize();
 
 function pop(x, y, dir, source = 'swipe') {
-  pops.push({ text: word(), x, y, dir, born: performance.now(), color: POP_COLORS[popCount++ % POP_COLORS.length] });
+  const now = performance.now();
+  if (now - lastPopAt < POP_GAP_MS) return;
+  lastPopAt = now;
+  const color = POP_COLORS[popCount++ % POP_COLORS.length];
+  pops.push({ text: word(), x, y, dir, born: now, color });
+  bursts.push(makeBurst(x, y, dir, color, now));
   playPop(settings.sound);
   log(`${source} ${dir === 1 ? '→' : '←'} ${word()}`);
 }
+
+const handColor = (h) => HAND_COLORS[h.id % HAND_COLORS.length];
 
 // ---- start-up --------------------------------------------------------------
 
 async function startCamera() {
   const stream = await navigator.mediaDevices.getUserMedia({
-    video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+    video: {
+      facingMode: 'user',
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+      frameRate: { ideal: 60 }, // more frames means less motion blur on fast swipes
+    },
     audio: false,
   });
   video.srcObject = stream;
@@ -93,8 +118,8 @@ async function loadModel() {
     baseOptions: { modelAssetPath: MODEL_URL, delegate },
     runningMode: 'VIDEO',
     numHands: 2,
-    minHandDetectionConfidence: 0.6,
-    minHandPresenceConfidence: 0.6,
+    minHandDetectionConfidence: 0.5,
+    minHandPresenceConfidence: 0.5,
     minTrackingConfidence: 0.5,
   });
   try {
@@ -132,6 +157,7 @@ ui.start.addEventListener('click', async () => {
     landmarker = await loadModel();
     setStatus('show your hands', true);
     log('ready');
+    watchFrames();
   } catch (err) {
     setStatus('stopped');
     ui.error.textContent = cameraError(err);
@@ -178,23 +204,49 @@ window.addEventListener('keydown', (e) => {
   if (!e.repeat) pop(window.innerWidth / 2, window.innerHeight / 2, Math.random() < 0.5 ? -1 : 1, 'test pop');
 });
 
-// ---- main loop -------------------------------------------------------------
+// ---- tracking ----------------------------------------------------------------
 
-function track(now, view) {
+/** Runs hand tracking once for every new camera frame. */
+function watchFrames() {
+  if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+    const onFrame = () => {
+      track(performance.now());
+      video.requestVideoFrameCallback(onFrame);
+    };
+    video.requestVideoFrameCallback(onFrame);
+  } else {
+    const poll = () => {
+      if (video.currentTime !== lastVideoTime) {
+        lastVideoTime = video.currentTime;
+        track(performance.now());
+      }
+      requestAnimationFrame(poll);
+    };
+    requestAnimationFrame(poll);
+  }
+}
+
+function track(now) {
+  if (!landmarker || video.readyState < 2 || !video.videoWidth) return;
+  const aspect = video.videoWidth / video.videoHeight;
   const res = landmarker.detectForVideo(video, now);
   detections++;
-  // Keys must stay stable while a hand moves, so use the model's handedness;
-  // fall back to the index when both hands get the same label.
-  const sides = res.landmarks.map((_, i) => res.handedness?.[i]?.[0]?.categoryName ?? `hand${i}`);
-  hands = res.landmarks.map((lm, i) => ({
-    pts: lm.map((p) => ({ x: 1 - p.x, y: p.y })),
-    key: sides.indexOf(sides[i]) === sides.lastIndexOf(sides[i]) ? sides[i] : `${sides[i]}-${i}`,
-  }));
-  const keys = hands.map((h) => h.key);
-  swipe.keep(keys);
 
-  const quad = hands.length === 2 ? frameQuad(hands[0].pts, hands[1].pts) : null;
-  const open = frame.update(quad);
+  // Mirror x and put everything in frame units so distances are equal in x and y.
+  const found = res.landmarks.map((lm) => lm.map((p) => ({ x: (1 - p.x) * aspect, y: p.y, z: p.z * aspect })));
+  const sides = res.landmarks.map((_, i) => res.handedness?.[i]?.[0]?.categoryName);
+  visible = hands.update(found, now, sides);
+  swipe.keep(hands.ids());
+
+  for (const h of visible) {
+    const trail = trails.get(h.id) ?? [];
+    trail.push(h.pts[INDEX_TIP]);
+    if (trail.length > TRAIL_LEN) trail.shift();
+    trails.set(h.id, trail);
+  }
+  for (const id of trails.keys()) if (!visible.some((h) => h.id === id)) trails.delete(id);
+
+  const open = frame.update(visible, now);
   if (open !== wasWindowOpen) {
     log(open ? 'window open' : 'window closed');
     wasWindowOpen = open;
@@ -203,18 +255,22 @@ function track(now, view) {
   if (open || frame.hits > 0) {
     swipe.clear();
   } else {
-    for (const h of hands) {
-      const c = palmCenter(h.pts);
-      const dir = swipe.update(h.key, c, now);
+    // Swipes use the unsmoothed palm so they fire the instant the motion qualifies.
+    const view = layout(window.innerWidth, window.innerHeight, video.videoWidth, video.videoHeight);
+    for (const h of visible) {
+      const dir = swipe.update(h.id, h.palm, h.size, now);
       if (dir) {
-        const px = toPx(view, c);
-        pop(px.x, px.y - view.ch * 0.08, dir === 'right' ? 1 : -1);
+        const at = toPx(view, palmCenter(h.pts));
+        pop(at.x, at.y - view.ch * 0.08, dir === 'right' ? 1 : -1);
       }
     }
   }
 
-  setStatus(hands.length ? `tracking ${hands.length} hand${hands.length > 1 ? 's' : ''}` : 'show your hands', true);
+  const n = visible.length;
+  setStatus(n ? `tracking ${n} hand${n > 1 ? 's' : ''}` : 'show your hands', true);
 }
+
+// ---- drawing ---------------------------------------------------------------
 
 function render(now) {
   requestAnimationFrame(render);
@@ -229,27 +285,24 @@ function render(now) {
   }
 
   const view = layout(cw, ch, video.videoWidth, video.videoHeight);
-  if (landmarker && video.currentTime !== lastVideoTime) {
-    lastVideoTime = video.currentTime;
-    track(now, view);
-  }
-
   drawVideo(ctx, video, view);
 
   if (frame.active && frame.corners) {
     drawWindow(ctx, video, view, frame.corners.map((p) => toPx(view, p)), settings.style, now / 1000);
   }
 
-  hands.forEach((h, i) => {
-    const pts = h.pts.map((p) => toPx(view, p));
-    let label = 'one';
-    if (hands.length === 2) {
-      const other = hands[1 - i].pts;
-      label = palmCenter(h.pts).x < palmCenter(other).x ? 'left' : 'right';
+  for (const h of visible) {
+    const color = handColor(h);
+    drawTrail(ctx, (trails.get(h.id) ?? []).map((p) => toPx(view, p)), color);
+    let label = 'hand';
+    if (visible.length === 2) {
+      const other = visible.find((o) => o !== h);
+      label = h.palm.x < other.palm.x ? 'left' : 'right';
     }
-    drawHand(ctx, pts, label);
-  });
+    drawHand(ctx, h.pts.map((p) => toPx(view, p)), label, color);
+  }
 
+  bursts = bursts.filter((b) => drawBurst(ctx, b, now));
   pops = pops.filter((p) => drawPop(ctx, p, now, ch));
 
   if (now - fpsTimer > 500) {

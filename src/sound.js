@@ -1,7 +1,12 @@
 // Plays the pop sound through Web Audio. Everything goes through one output node,
 // which also feeds the recorder so saved clips include the sound.
 
-const SINGLE_END = 0.3; // seconds: the first "huss" of the clip
+// Where each part sits in assets/huss-huss-huss.mp3, in seconds. The clip opens with
+// a different word, so we skip it; the "huss" parts are a voiced burst then a hiss.
+const SEGMENTS = {
+  single: [1.31, 1.54], // one clean "huss"
+  triple: [0.33, 0.95], // "huss huss huss"
+};
 
 let ac = null;
 let out = null;
@@ -24,22 +29,22 @@ export async function initSound(url) {
   }
 }
 
-/** mode: 'single' plays the first huss, 'full' plays the whole clip, 'off' is silent. */
+/** mode: 'single' plays one huss, 'triple' plays three, 'off' is silent. */
 export function playPop(mode) {
-  if (!buffer || mode === 'off') return;
+  const seg = SEGMENTS[mode];
+  if (!buffer || !seg) return;
   const src = ac.createBufferSource();
   src.buffer = buffer;
   const g = ac.createGain();
   src.connect(g).connect(out);
   const now = ac.currentTime;
-  if (mode === 'single') {
-    g.gain.setValueAtTime(1, now);
-    g.gain.setValueAtTime(1, now + SINGLE_END - 0.06);
-    g.gain.linearRampToValueAtTime(0, now + SINGLE_END);
-    src.start(now, 0, SINGLE_END);
-  } else {
-    src.start(now);
-  }
+  const [from, to] = seg;
+  const dur = to - from;
+  g.gain.setValueAtTime(0, now);
+  g.gain.linearRampToValueAtTime(1, now + 0.01);
+  g.gain.setValueAtTime(1, now + dur - 0.04);
+  g.gain.linearRampToValueAtTime(0, now + dur);
+  src.start(now, from, dur);
 }
 
 export function soundStream() {

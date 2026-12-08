@@ -21,7 +21,8 @@ html, body {
 .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
 .hidden { display: none !important; }
 
-#cam { display: none; }
+/* Kept rendered (not display: none) so the browser keeps delivering every camera frame. */
+#cam { position: fixed; top: 0; left: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
 
 #stage {
   position: fixed;
