@@ -2,6 +2,8 @@
 
 Webcam effects you control with your hands, right in the browser.
 
+**Try it: [hussgrind.vercel.app](https://hussgrind.vercel.app)**
+
 - **Swipe** one hand left or right to pop a word onto the screen with a sound.
 - **Make an L with both hands**: index finger up, thumb out, other fingers folded. A glass window opens between your fingertips and follows them as you move. Pick **Mono**, **Heat** or **Frost**. An open palm doesn't trigger it.
 - **Record** saves a clip of the screen with the sound, ready to post.
