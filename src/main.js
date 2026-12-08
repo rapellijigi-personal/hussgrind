@@ -184,7 +184,6 @@ const MIN_KEY = 'hussgrind:controls-min';
 const collapse = $('collapse');
 function setMinimized(min) {
   ui.controls.classList.toggle('min', min);
-  collapse.textContent = min ? '+' : '–';
   collapse.title = min ? 'Show controls' : 'Minimize';
   collapse.setAttribute('aria-label', min ? 'Show controls' : 'Minimize controls');
   collapse.setAttribute('aria-expanded', String(!min));

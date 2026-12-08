@@ -98,29 +98,39 @@ html, body {
 }
 .controls-body { display: flex; flex-direction: column; gap: 12px; }
 
+/* Minimize control: just a small dash, drawn so it sits exactly in the middle. */
 .collapse {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 26px;
-  height: 26px;
+  top: 12px;
+  right: 10px;
+  width: 20px;
+  height: 18px;
   padding: 0;
-  border-radius: 50%;
-  border: 1px solid var(--line);
-  background: rgba(0, 0, 0, 0.25);
-  color: var(--ink);
-  font: inherit;
-  font-size: 16px;
-  line-height: 1;
+  border: 0;
+  background: none;
+  color: var(--muted);
   cursor: pointer;
+  display: grid;
+  place-items: center;
 }
-.collapse:hover { background: var(--lilac); color: var(--plum); border-color: var(--lilac); }
+.collapse::before,
+.collapse::after {
+  content: '';
+  grid-area: 1 / 1;
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.collapse::after { display: none; transform: rotate(90deg); }
+.collapse:hover { color: var(--ink); }
 
-/* Minimized: just a small round button in the corner. */
+/* Minimized: the panel becomes a small round button with a plus. */
 .controls.min { width: auto; padding: 0; border-radius: 50%; }
 .controls.min .controls-body { display: none; }
-.controls.min .collapse { position: static; width: 44px; height: 44px; font-size: 22px; border: 0; background: transparent; }
-.controls.min .collapse:hover { background: var(--lilac); }
+.controls.min .collapse { position: static; width: 40px; height: 40px; color: var(--ink); }
+.controls.min .collapse::after { display: block; }
+.controls.min .collapse:hover { color: var(--lilac); }
 
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
 
