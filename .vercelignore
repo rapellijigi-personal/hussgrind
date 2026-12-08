@@ -1,0 +1,7 @@
+# Only the app itself is deployed.
+test-footage/
+test/
+.claude/
+node_modules/
+*.log
+.DS_Store
