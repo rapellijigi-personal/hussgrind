@@ -4,11 +4,11 @@ Webcam effects you control with your hands, right in the browser.
 
 **Try it: [hussgrind.vercel.app](https://hussgrind.vercel.app)**
 
-- **Swipe** one hand left or right to pop a word onto the screen with a sound.
+- **Swipe** one hand left or right to pop "Huss" onto the screen with the sound.
 - **Make an L with both hands**: index finger up, thumb out, other fingers folded. A glass window opens between your fingertips and follows them as you move. Pick **Mono**, **Heat** or **Frost**. An open palm doesn't trigger it.
 - **Record** saves a clip of the screen with the sound, ready to post.
 
-Change the word in the panel; it defaults to "Huss". Under **Sound**, pick **One** for a single "huss" per swipe, **Triple** for "huss huss huss", or **Off**. Press <kbd>Space</kbd> for a test pop.
+Under **Sound**, pick **One** for a single "huss" per swipe, **Triple** for "huss huss huss", or **Off**. Press <kbd>Space</kbd> for a test pop.
 
 ## How the tracking works
 
@@ -43,7 +43,7 @@ These cover swipe detection, hand identity, smoothing and the two-hand window.
 - `src/gestures.js`: hand poses, swipe detector and two-hand window (no browser APIs, so it's testable)
 - `src/tracker.js`: hand identity across frames, smoothing, pose memory
 - `src/filters.js`: One Euro filter
-- `src/draw.js`: video, glass window, hand skeletons, trails, swipe bursts and word pops
+- `src/draw.js`: video, glass window, swipe bursts and word pops
 - `src/sound.js`: pop sound through Web Audio, also routed into recordings
 - `src/recorder.js`: canvas and audio recording to MP4 or WebM
 

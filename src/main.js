@@ -25,7 +25,6 @@ const ui = {
   start: $('start'),
   error: $('error'),
   controls: $('controls'),
-  word: $('word'),
   record: $('record'),
   recDot: $('rec-dot'),
   recTime: $('rec-time'),
@@ -69,9 +68,7 @@ function log(text) {
   while (ui.log.children.length > 5) ui.log.firstChild.remove();
 }
 
-function word() {
-  return ui.word.value.trim() || 'Huss';
-}
+const WORD = 'Huss';
 
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -86,10 +83,10 @@ function pop(x, y, dir, source = 'swipe') {
   if (now - lastPopAt < POP_GAP_MS) return;
   lastPopAt = now;
   const color = POP_COLORS[popCount++ % POP_COLORS.length];
-  pops.push({ text: word(), x, y, dir, born: now, color });
+  pops.push({ text: WORD, x, y, dir, born: now, color });
   bursts.push(makeBurst(x, y, dir, color, now));
   playPop(settings.sound);
-  log(`${source} ${dir === 1 ? '→' : '←'} ${word()}`);
+  log(`${source} ${dir === 1 ? '→' : '←'} ${WORD}`);
 }
 
 // ---- start-up --------------------------------------------------------------
@@ -217,9 +214,9 @@ ui.record.addEventListener('click', () => {
   ui.record.blur();
 });
 
-// Space pops a word in the middle of the screen, handy for checking the sound.
+// Space pops a Huss in the middle of the screen, handy for checking the sound.
 window.addEventListener('keydown', (e) => {
-  if (e.code !== 'Space' || e.target === ui.word || !landmarker) return;
+  if (e.code !== 'Space' || !landmarker) return;
   e.preventDefault();
   if (!e.repeat) pop(window.innerWidth / 2, window.innerHeight / 2, Math.random() < 0.5 ? -1 : 1, 'test pop');
 });
