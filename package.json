@@ -1,0 +1,11 @@
+{
+  "name": "gesture-pop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Webcam hand-gesture effects: swipe to pop words with sound, frame with two hands for a glass window.",
+  "scripts": {
+    "start": "python3 -m http.server 5180",
+    "test": "node --test"
+  }
+}

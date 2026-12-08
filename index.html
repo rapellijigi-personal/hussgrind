@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>gesture-pop</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <video id="cam" playsinline muted></video>
+  <canvas id="stage"></canvas>
+
+  <header class="bar">
+    <div class="brand">gesture<span>·</span>pop</div>
+    <div id="status" class="pill">idle</div>
+    <div id="fps" class="pill mono">-- fps</div>
+    <div id="rec-dot" class="pill rec hidden">● REC <span id="rec-time">0:00</span></div>
+  </header>
+
+  <ol id="log" class="log mono"></ol>
+
+  <aside id="controls" class="controls hidden">
+    <label class="field">
+      <span>Word</span>
+      <input id="word" type="text" value="Huss" maxlength="16" spellcheck="false" />
+    </label>
+
+    <div class="field">
+      <span>Window</span>
+      <div class="chips" id="styles">
+        <button type="button" data-style="mono" class="on">Mono</button>
+        <button type="button" data-style="heat">Heat</button>
+        <button type="button" data-style="frost">Frost</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span>Sound</span>
+      <div class="chips" id="sound">
+        <button type="button" data-sound="single" class="on">One</button>
+        <button type="button" data-sound="full">Full clip</button>
+        <button type="button" data-sound="off">Off</button>
+      </div>
+    </div>
+
+    <button id="record" type="button" class="record">Record</button>
+  </aside>
+
+  <section id="intro" class="intro">
+    <h1>gesture<span>·</span>pop</h1>
+    <ul>
+      <li><b>Swipe</b> one hand left or right to pop a word with a sound.</li>
+      <li><b>Hold up both hands</b> with thumbs and index fingers out to open a glass window between them.</li>
+      <li><b>Record</b> to save a clip with the sound.</li>
+    </ul>
+    <button id="start" type="button" class="primary">Start camera</button>
+    <p class="note">Your video stays on this device. Hand tracking runs in the browser.</p>
+    <p id="error" class="error hidden"></p>
+  </section>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
